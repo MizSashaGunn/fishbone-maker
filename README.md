@@ -10,7 +10,7 @@ Build a fishbone diagram (also called a cause and effect diagram, or an Ishikawa
 
 - **Step 1:** name the problem. It becomes the fish's head.
 - **Step 2:** brainstorm causes in groups. Rename, add or remove groups (2 to 8). Drag a cause to another group, or use its Move menu with a keyboard or on a phone.
-- **Step 3:** press **Suspect** on the causes that matter most. They turn blue on the diagram, and the headline sums them up, like "3 suspected causes out of 9, mostly in Process".
+- **Step 3:** press **Suspect** on the causes that matter most. They turn blue, get a number on the diagram, and appear in a numbered list under an action headline like "Test these 3 suspects first: most are in Process".
 - Starts from a service-team example, a manufacturing example (the "6 Ms"), or a blank diagram.
 - Downloads the diagram as a picture, or as a plain-text outline to paste into notes or an email.
 - Includes tips for running a good fishbone session, and points you to the [Control Chart Playground](https://mizsashagunn.github.io/control-chart-playground/) for checking suspects against data.
@@ -21,7 +21,7 @@ Open `index.html` in any browser. Nothing to install.
 
 ## Design
 
-It uses the same "storytelling with data" style as the Control Chart Playground: gray for context, blue only for suspected causes, teal for the tool itself, and a headline that states the takeaway. Text meets WCAG AA contrast in light and dark mode, and the colours avoid red/green so they work for colour-blind readers.
+It follows Cole Nussbaumer Knaflic's "storytelling with data" approach, like the Control Chart Playground: gray for context, blue only for suspected causes, numbered markers that tie the diagram to the list, quiet controls, and a headline that says what to do next. Text meets WCAG AA contrast in light and dark mode, and the colours avoid red/green so they work for colour-blind readers.
 
 ## Privacy
 

@@ -42,20 +42,26 @@ input,select{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);b
 .problem{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .problem input{width:100%;font-size:17px;font-weight:600}
 .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:28px 40px;margin-top:18px}
-.cat{border-top:3px solid var(--line);padding-top:10px;min-width:0}
+.cat{border-top:1px solid var(--line);padding-top:10px;min-width:0}
 .cat.over{border-top-color:var(--teal);background:var(--teal-bg)}
 .cat-head{display:flex;gap:6px;align-items:center}
 .cat-head input{flex:1;min-width:0;font-weight:700;border-color:transparent;padding-left:4px}
 .cat-head input:hover{border-color:var(--line)}
 ul.causes{list-style:none;padding:0;margin:8px 0}
-.cause{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.cause{display:flex;gap:4px;align-items:center;padding:2px 0}
+/* Row controls stay quiet (no boxes, gray text) so the causes themselves are what you read */
+.cause .btn,.cat-head .btn{border-color:transparent;background:transparent;color:var(--ink3);font-weight:400}
+.cause .btn:hover,.cat-head .btn:hover{color:var(--teal);border-color:var(--line)}
+.cause .btn[aria-pressed="true"]{background:var(--blue-bg);border-color:transparent;color:var(--blue);font-weight:700}
+.cause .num{display:inline-block;min-width:20px;height:20px;border-radius:10px;background:var(--blue);color:var(--bg);font-size:12px;font-weight:700;text-align:center;line-height:20px}
 .cause input{flex:1;min-width:0;border-color:transparent;padding:5px 6px}
 .cause input:hover{border-color:var(--line)}
 .cause.sus input{color:var(--blue);font-weight:700}
 .cause.dragging{opacity:.4}
 @media (max-width:560px){.cause{flex-wrap:wrap}.cause input{flex-basis:calc(100% - 30px)}.cause .btn:first-of-type{margin-left:24px}}
 .grip{cursor:grab;color:var(--ink3);font-size:14px;padding:0 2px;user-select:none}
-.cause select{font-size:13px;padding:4px;width:68px;color:var(--ink2)}
+.cause select{font-size:13px;padding:4px;width:68px;color:var(--ink3);border-color:transparent;background:transparent}
+.cause select:hover{border-color:var(--line)}
 .add{display:flex;gap:6px;margin-top:6px}
 .add input{flex:1;min-width:0}
 .err{color:var(--blue);font-weight:600;font-size:14px;min-height:1em;margin-top:4px}
@@ -63,6 +69,11 @@ ul.causes{list-style:none;padding:0;margin:8px 0}
 .takeaway.flag{color:var(--blue)}
 .key{font-size:14px;color:var(--ink2);margin:0 0 10px}
 .k-ctx{color:var(--ink3);font-weight:700}.k-blue{color:var(--blue);font-weight:700}
+ol.sus{margin:4px 0 12px;padding:0;list-style:none;display:grid;gap:4px}
+ol.sus li{color:var(--blue);font-weight:600;font-size:15px;display:flex;gap:8px;align-items:baseline}
+ol.sus li .n{flex:none;width:22px;height:22px;border-radius:11px;background:var(--blue);color:var(--bg);font-size:12px;font-weight:700;text-align:center;line-height:22px}
+ol.sus li .g{color:var(--ink3);font-weight:400;font-size:14px}
+.linkbtn{font:inherit;font-size:14px;background:none;border:0;color:var(--teal);text-decoration:underline;cursor:pointer;padding:4px 2px}
 .diagram{overflow-x:auto;margin-top:6px}
 .diagram svg{min-width:760px;display:block}
 svg text{font-family:var(--font)}
@@ -104,9 +115,10 @@ hr{border:0;border-top:1px solid var(--line);margin:36px 0 0}
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div style="flex:1;min-width:260px">
         <p class="takeaway" id="takeaway"></p>
+        <ol class="sus" id="susList"></ol>
         <p class="key" id="key"></p>
       </div>
-      <div class="row"><button class="btn" id="png">Download as a picture</button><button class="btn" id="txt">Download as text</button></div>
+      <div class="row" style="gap:14px"><button class="linkbtn" id="png">Download as a picture</button><button class="linkbtn" id="txt">Download as text</button></div>
     </div>
     <div class="diagram" id="diagram"></div>
     <p class="note">Next step: check each suspect against real data before you act on it. If you track it week by week, the <a href="../control-chart-playground/" style="color:var(--teal)">Control Chart Playground</a> shows whether a change is real.</p>
@@ -200,11 +212,12 @@ function renderCats(){
   if(fk&&el.contains(document.activeElement)===false){const f=el.querySelector(fk);if(f)f.focus();}
 }
 function draw_(el){
+  const numMap=suspectNumbers();
   el.innerHTML=st.cats.map((c,ci)=>`<div class="cat" data-ci="${ci}">
     <div class="cat-head"><input type="text" value="${esc(c.name)}" maxlength="30" aria-label="Group name" data-cname="${ci}">
       <button class="btn icon" data-delcat="${ci}" aria-label="Remove the ${esc(c.name)} group" title="Remove this group">×</button></div>
     <ul class="causes">${c.causes.map((k,ki)=>`<li class="cause${k.sus?' sus':''}" draggable="true" data-ci="${ci}" data-ki="${ki}">
-      <span class="grip" aria-hidden="true" title="Drag to another group">⋮⋮</span>
+      <span class="grip" aria-hidden="true" title="Drag to another group">⋮⋮</span>${k.sus?`<span class="num" aria-hidden="true">${numMap[ci+'_'+ki]}</span>`:''}
       <input type="text" value="${esc(k.text)}" maxlength="80" aria-label="Cause" data-ctext="${ci}_${ki}">
       <button class="btn icon" aria-pressed="${k.sus}" data-sus="${ci}_${ki}" title="Mark as a suspected cause">Suspect</button>
       <select aria-label="Move to another group" data-move="${ci}_${ki}" title="Move to another group"><option value="">Move</option>${st.cats.map((o,oi)=>oi===ci?'':`<option value="${oi}">${esc(o.name)}</option>`).join('')}</select>
@@ -284,7 +297,8 @@ function buildSvg(){
   g+=`<line x1="${x0}" y1="${mid}" x2="${xs}" y2="${mid}" stroke="var(--ink3)" stroke-width="3"/><polygon points="${xs+12},${mid} ${xs-2},${mid-8} ${xs-2},${mid+8}" fill="var(--ink3)"/>`;
   // Problem (the fish's head)
   const pl=wrap(st.problem.trim()||'Describe the problem in step 1',22,5),ph=Math.max(70,pl.length*18+24);
-  g+=`<rect x="${xs+16}" y="${mid-ph/2}" width="${HEADW-18}" height="${ph}" rx="6" fill="var(--soft)" stroke="var(--ink3)" stroke-width="1.5"/>`;
+  g+=`<rect x="${xs+16}" y="${mid-ph/2}" width="${HEADW-18}" height="${ph}" rx="6" fill="var(--soft)"/>`;
+  const num=suspectNumbers();
   pl.forEach((l,i)=>{g+=`<text x="${xs+16+(HEADW-18)/2}" y="${mid-ph/2+22+i*18}" text-anchor="middle" style="fill:${st.problem.trim()?'var(--ink)':'var(--ink3)'};font-size:14px;font-weight:700">${esc(l)}</text>`;});
   // Bones: even-numbered groups on top, odd ones below
   st.cats.forEach((c,ci)=>{
@@ -293,14 +307,17 @@ function buildSvg(){
     const anySus=c.causes.some(k=>k.sus);
     g+=`<line x1="${ax}" y1="${mid}" x2="${ex}" y2="${ey}" stroke="${anySus?'var(--ink3)':'var(--ctx)'}" stroke-width="2"/>`;
     const name=wrap(c.name.trim()||'Unnamed group',24,1)[0];
-    g+=`<text x="${ex}" y="${top?ey-12:ey+22}" text-anchor="middle" style="fill:var(--ink);font-size:14px;font-weight:700">${esc(name)}</text>`;
+    // Groups with suspects stay dark; the rest step back to gray
+    g+=`<text x="${ex}" y="${top?ey-12:ey+22}" text-anchor="middle" style="fill:${anySus?'var(--ink)':'var(--ink3)'};font-size:14px;font-weight:${anySus?700:600}">${esc(name)}</text>`;
     let off=20;
     c.causes.forEach((k,ki)=>{
       const ls=laid[ci][ki],y=top?ey+off:ey-off-(ls.length-1)*LH,x=bx(y);
       off+=ls.length*LH+GAP;
       g+=`<line x1="${x}" y1="${y}" x2="${x-12}" y2="${y}" stroke="${k.sus?'var(--blue)':'var(--ctx)'}" stroke-width="${k.sus?2.5:1.5}"/>`;
-      g+=`<text x="${x-16}" y="${y+4}" text-anchor="end" style="fill:${k.sus?'var(--blue)':'var(--ink2)'};font-size:13px;font-weight:${k.sus?700:400}"><title>${esc(k.text)}${k.sus?' (suspected)':''}</title>${ls.map((l,li)=>`<tspan x="${x-16-li*0}" dy="${li?LH:0}">${esc(l)}</tspan>`).join('')}</text>`;
-      if(k.sus)g+=`<circle cx="${x}" cy="${y}" r="4" fill="var(--blue)"/>`;
+      const tx=k.sus?x-20:x-16;
+      g+=`<text x="${tx}" y="${y+4}" text-anchor="end" style="fill:${k.sus?'var(--blue)':'var(--ink2)'};font-size:13px;font-weight:${k.sus?700:400}"><title>${esc(k.text)}${k.sus?' (suspect '+num[ci+'_'+ki]+')':''}</title>${ls.map((l,li)=>`<tspan x="${tx}" dy="${li?LH:0}">${esc(l)}</tspan>`).join('')}</text>`;
+      // A numbered marker ties each suspect to the list above the diagram
+      if(k.sus)g+=`<circle cx="${x}" cy="${y}" r="9" fill="var(--blue)"/><text x="${x}" y="${y+4}" text-anchor="middle" style="fill:var(--bg);font-size:11px;font-weight:700">${num[ci+'_'+ki]}</text>`;
     });
     if(!c.causes.length)g+=`<text x="${bx(top?ey+20:ey-20)-16}" y="${(top?ey+20:ey-20)+4}" text-anchor="end" style="fill:var(--ink3);font-size:13px;font-style:italic">No causes yet</text>`;
   });
@@ -308,19 +325,26 @@ function buildSvg(){
   const aria=`Fishbone diagram for the problem: ${st.problem||'not named yet'}. ${st.cats.map(c=>`${c.name}: ${c.causes.map(k=>k.text+(k.sus?' (suspected)':'')).join('; ')||'no causes'}`).join('. ')}.`;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(aria)}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
 }
+// Suspects are numbered 1, 2, 3... in the order they appear, group by group
+function suspectList(){const out=[];st.cats.forEach((c,ci)=>c.causes.forEach((k,ki)=>{if(k.sus)out.push({ci,ki,text:k.text,cat:c.name,n:out.length+1});}));return out;}
+function suspectNumbers(){const m={};suspectList().forEach(s=>{m[s.ci+'_'+s.ki]=s.n;});return m;}
+// The headline says what to do next, not just what's on the chart
 function headline(){
-  const all=st.cats.flatMap(c=>c.causes.map(k=>({...k,cat:c.name})));
-  const sus=all.filter(k=>k.sus);
-  if(!all.length)return {t:'Add possible causes in step 2 to build your fishbone',flag:false};
-  if(!sus.length)return {t:`${all.length} possible cause${all.length>1?'s':''} so far. Press "Suspect" on the ones that matter most.`,flag:false};
-  const by={};sus.forEach(k=>{by[k.cat]=(by[k.cat]||0)+1;});
+  const all=st.cats.reduce((s,c)=>s+c.causes.length,0),sus=suspectList();
+  if(!all)return {t:'Add possible causes in step 2 to build your fishbone',flag:false};
+  if(!sus.length)return {t:`${all} idea${all>1?'s':''} so far. Press "Suspect" on the few that matter most.`,flag:false};
+  const by={};sus.forEach(k=>{const g=k.cat.trim()||'Unnamed group';by[g]=(by[g]||0)+1;});
   const top=Object.entries(by).sort((a,b)=>b[1]-a[1]),groups=top.length;
-  const where=groups===1?`all in ${top[0][0]}`:top[0][1]>top[1][1]?`mostly in ${top[0][0]}`:`spread across ${groups} groups`;
-  return {t:`${sus.length} suspected cause${sus.length>1?'s':''} out of ${all.length}, ${where}`,flag:true};
+  if(sus.length===1)return {t:`Test this suspect first. It's in ${top[0][0]}.`,flag:true};
+  const where=groups===1?`all ${sus.length} are in ${top[0][0]}`:top[0][1]>top[1][1]?`most are in ${top[0][0]}`:`they're spread across ${groups} groups`;
+  return {t:`Test these ${sus.length} suspects first: ${where}`,flag:true};
 }
 function renderDiagram(){
-  const h=headline(),T=$('takeaway');T.textContent=h.t;T.className='takeaway'+(h.flag?' flag':'');
-  $('key').innerHTML=`<span class="k-ctx">Gray</span> causes are ideas from the brainstorm. <span class="k-blue">Blue</span> causes are the ones you suspect most. Test those first.`;
+  const h=headline(),T=$('takeaway'),sus=suspectList(),all=st.cats.reduce((s,c)=>s+c.causes.length,0);
+  T.textContent=h.t;T.className='takeaway'+(h.flag?' flag':'');
+  $('susList').innerHTML=sus.map(s=>`<li><span class="n" aria-hidden="true">${s.n}</span><span>${esc(s.text.trim()||'(empty)')} <span class="g">${esc(s.cat.trim()||'Unnamed group')}</span></span></li>`).join('');
+  $('susList').hidden=!sus.length;
+  $('key').innerHTML=sus.length?`The numbers match the <span class="k-blue">blue</span> causes on the diagram. The other ${all-sus.length} idea${all-sus.length===1?' stays':'s stay'} <span class="k-ctx">gray</span> for now.`:`<span class="k-ctx">Gray</span> causes are ideas from the brainstorm. Suspects turn <span class="k-blue">blue</span> and get a number.`;
   $('diagram').innerHTML=buildSvg();
 }
 function renderAll(){
@@ -336,17 +360,25 @@ $('png').onclick=()=>{
   const cs=getComputedStyle(document.documentElement),cv=n=>cs.getPropertyValue(n).trim();
   let s=new XMLSerializer().serializeToString(svg).replace(/var\((--[a-z0-9-]+)\)/g,(m,v)=>cv(v));
   s=s.replace('<svg ','<svg style="font-family:system-ui,sans-serif" ');
-  const vb=svg.viewBox.baseVal,W=2000,H=Math.round(W*vb.height/vb.width),top=120,img=new Image();
+  const sus=suspectList();
+  const vb=svg.viewBox.baseVal,W=2000,H=Math.round(W*vb.height/vb.width),top=110+sus.length*46+(sus.length?20:0),img=new Image();
   img.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H+top;const x=c.getContext('2d');
     x.fillStyle=cv('--bg');x.fillRect(0,0,W,H+top);
     x.fillStyle=$('takeaway').classList.contains('flag')?cv('--blue'):cv('--ink');x.font='bold 40px system-ui,sans-serif';x.fillText($('takeaway').textContent,48,72,W-96);
+    // The numbered suspect list, so the picture makes sense on a slide by itself
+    sus.forEach((s,i)=>{const yy=130+i*46;x.fillStyle=cv('--blue');x.beginPath();x.arc(66,yy-10,16,0,Math.PI*2);x.fill();
+      x.fillStyle=cv('--bg');x.font='bold 20px system-ui,sans-serif';x.textAlign='center';x.fillText(String(s.n),66,yy-3);x.textAlign='left';
+      x.fillStyle=cv('--blue');x.font='600 30px system-ui,sans-serif';x.fillText(s.text,96,yy,W-400);
+      const w=Math.min(x.measureText(s.text).width,W-400);x.fillStyle=cv('--ink3');x.font='26px system-ui,sans-serif';x.fillText(s.cat,96+w+16,yy);});
     x.drawImage(img,0,top,W,H);download(c.toDataURL('image/png'),fileName('png'));};
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
 };
 $('txt').onclick=()=>{
-  const lines=[`Problem: ${st.problem.trim()||'(not named yet)'}`,''];
-  st.cats.forEach(c=>{lines.push(c.name.trim()||'Unnamed group');c.causes.forEach(k=>lines.push(`  - ${k.text}${k.sus?'  [SUSPECT]':''}`));if(!c.causes.length)lines.push('  (no causes yet)');lines.push('');});
-  lines.push($('takeaway').textContent);
+  const sus=suspectList(),num=suspectNumbers();
+  const lines=[`Problem: ${st.problem.trim()||'(not named yet)'}`,'',$('takeaway').textContent,''];
+  if(sus.length){sus.forEach(s=>lines.push(`  ${s.n}. ${s.text}  (${s.cat})`));lines.push('');}
+  lines.push('All ideas, by group','');
+  st.cats.forEach((c,ci)=>{lines.push(c.name.trim()||'Unnamed group');c.causes.forEach((k,ki)=>lines.push(`  - ${k.text}${k.sus?`  [suspect ${num[ci+'_'+ki]}]`:''}`));if(!c.causes.length)lines.push('  (no causes yet)');lines.push('');});
   const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/plain;charset=utf-8'}));
   download(url,fileName('txt'));setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
