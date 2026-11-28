@@ -21,7 +21,7 @@ Open `index.html` in any browser. Nothing to install.
 
 ## Design
 
-It follows Cole Nussbaumer Knaflic's "storytelling with data" approach, like the Control Chart Playground: gray for context, blue only for suspected causes, numbered markers that tie the diagram to the list, quiet controls, and a headline that says what to do next. Text meets WCAG AA contrast in light and dark mode, and the colours avoid red/green so they work for colour-blind readers.
+It uses a clean, focused data-storytelling style, like the Control Chart Playground: gray for context, blue only for suspected causes, numbered markers that tie the diagram to the list, quiet controls, and a headline that says what to do next. Text meets WCAG AA contrast in light and dark mode, and the colours avoid red/green so they work for colour-blind readers.
 
 ## Privacy
 
