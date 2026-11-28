@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fishbone Maker</title>
+<meta name="description" content="Build a fishbone (cause and effect) diagram: name the problem, sort possible causes into groups, and highlight the ones you suspect most.">
+<style>
+/* Same look as the Control Chart Playground: gray for context, colour only where the eye should go.
+   Teal = the tool itself. Blue = the causes you suspect. */
+:root{
+  --bg:#ffffff; --ink:#1f2933; --ink2:#52606d; --ink3:#5a6673; --line:#e4e7eb; --soft:#f5f7fa;
+  --ctx:#a7b1bc;
+  --teal:#0b6e72; --teal-bg:#e2f3f2;
+  --blue:#1756a9; --blue-bg:#e6eefa;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#10181d; --ink:#e6edf1; --ink2:#aab7c2; --ink3:#8e9ba6; --line:#26343d; --soft:#16222a;
+  --ctx:#5f6d79;
+  --teal:#4fc4bd; --teal-bg:#123232;
+  --blue:#7cb1ff; --blue-bg:#172a45; color-scheme:dark;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px;font-weight:700}
+h2{font-size:18px;margin:0 0 10px;font-weight:700}
+.sub{color:var(--ink2);font-size:15px}
+.step{font-size:13px;font-weight:700;color:var(--teal);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
+section{margin-top:36px}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+input,select{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;max-width:100%}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--teal);color:var(--teal)}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:var(--bg);font-weight:600}
+.btn.primary:hover{opacity:.9;color:var(--bg)}
+.btn.icon{padding:4px 9px}
+.btn[aria-pressed="true"]{background:var(--blue-bg);border-color:var(--blue);color:var(--blue);font-weight:700}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{color:var(--ink2);font-size:14px;margin-top:12px;padding-left:12px;border-left:3px solid var(--teal)}
+.problem{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.problem input{width:100%;font-size:17px;font-weight:600}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:28px 40px;margin-top:18px}
+.cat{border-top:3px solid var(--line);padding-top:10px;min-width:0}
+.cat.over{border-top-color:var(--teal);background:var(--teal-bg)}
+.cat-head{display:flex;gap:6px;align-items:center}
+.cat-head input{flex:1;min-width:0;font-weight:700;border-color:transparent;padding-left:4px}
+.cat-head input:hover{border-color:var(--line)}
+ul.causes{list-style:none;padding:0;margin:8px 0}
+.cause{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.cause input{flex:1;min-width:0;border-color:transparent;padding:5px 6px}
+.cause input:hover{border-color:var(--line)}
+.cause.sus input{color:var(--blue);font-weight:700}
+.cause.dragging{opacity:.4}
+@media (max-width:560px){.cause{flex-wrap:wrap}.cause input{flex-basis:calc(100% - 30px)}.cause .btn:first-of-type{margin-left:24px}}
+.grip{cursor:grab;color:var(--ink3);font-size:14px;padding:0 2px;user-select:none}
+.cause select{font-size:13px;padding:4px;width:68px;color:var(--ink2)}
+.add{display:flex;gap:6px;margin-top:6px}
+.add input{flex:1;min-width:0}
+.err{color:var(--blue);font-weight:600;font-size:14px;min-height:1em;margin-top:4px}
+.takeaway{font-size:22px;line-height:1.3;font-weight:700;margin:0 0 6px}
+.takeaway.flag{color:var(--blue)}
+.key{font-size:14px;color:var(--ink2);margin:0 0 10px}
+.k-ctx{color:var(--ink3);font-weight:700}.k-blue{color:var(--blue);font-weight:700}
+.diagram{overflow-x:auto;margin-top:6px}
+.diagram svg{min-width:760px;display:block}
+svg text{font-family:var(--font)}
+.samples{display:flex;flex-wrap:wrap;gap:6px}
+details summary{cursor:pointer;font-weight:700;color:var(--teal)}
+details .sub p,details .sub li{margin:8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:36px 0 0}
+.foot{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink3);font-size:13px;text-align:center;line-height:1.6}
+.foot a,.sub a{color:var(--teal)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fishbone Maker</h1>
+  <div class="sub">Name the problem, sort the possible causes into groups, then highlight the ones you suspect most. Also called a cause and effect diagram, or an Ishikawa diagram.</div>
+
+  <section>
+    <div class="step">Step 1</div>
+    <h2>What's the problem?</h2>
+    <div class="problem">
+      <div style="flex:1;min-width:240px"><label for="prob">Describe the effect you see, not a cause. Keep it short and specific.</label>
+        <input id="prob" type="text" maxlength="120" placeholder="Customers call back about the same issue"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><span class="sub" style="font-size:14px">Start from:</span><span class="samples" id="samples"></span></div>
+  </section>
+
+  <section>
+    <div class="step">Step 2</div>
+    <h2>Brainstorm possible causes</h2>
+    <div class="sub" style="font-size:14px">Write one idea per line. Don't judge yet: every idea is a maybe. Drag a cause to another group, or use its Move menu. Rename any group by clicking its name.</div>
+    <div class="cats" id="cats"></div>
+    <div class="row" style="margin-top:18px"><button class="btn" id="addCat">Add a group</button><span class="err" id="catErr" role="alert"></span></div>
+  </section>
+
+  <hr>
+  <section style="margin-top:28px">
+    <div class="step">Step 3: Pick your suspects</div>
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div style="flex:1;min-width:260px">
+        <p class="takeaway" id="takeaway"></p>
+        <p class="key" id="key"></p>
+      </div>
+      <div class="row"><button class="btn" id="png">Download as a picture</button><button class="btn" id="txt">Download as text</button></div>
+    </div>
+    <div class="diagram" id="diagram"></div>
+    <p class="note">Next step: check each suspect against real data before you act on it. If you track it week by week, the <a href="../control-chart-playground/" style="color:var(--teal)">Control Chart Playground</a> shows whether a change is real.</p>
+  </section>
+
+  <section>
+    <details>
+      <summary>How to run a good fishbone session</summary>
+      <div class="sub">
+        <ol>
+          <li><b>Agree on the problem first.</b> Describe what you see (the effect), with a number if you can. "Callbacks rose from 8% to 14%" works better than "agents don't care".</li>
+          <li><b>Brainstorm without judging.</b> Quantity first. Ask "what could cause this?" for each group in turn, so no area gets skipped.</li>
+          <li><b>Ask "why?" on the big ones.</b> If a cause has its own cause, write that down too. A 5 Whys exercise helps here.</li>
+          <li><b>Pick suspects together.</b> Highlight the few causes the group thinks matter most. Those turn blue on the diagram.</li>
+          <li><b>Test with data.</b> A fishbone shows ideas, not proof. Check each suspect against real numbers before you fix anything.</li>
+        </ol>
+        <p><b>Common groups:</b> manufacturing teams often use the "6 Ms": people, methods, machines, materials, measurement, and environment. Service teams often use people, process, policy, tools, customers, and measurement. Use whatever groups fit your problem.</p>
+      </div>
+    </details>
+  </section>
+
+  <footer class="foot">
+    <p>Your diagram is saved only in this browser on this device, so you can come back to it. It is never sent anywhere: no account, no cookies, no analytics, no tracking. <button class="btn" id="clear" style="font-size:12px;padding:2px 8px">Start over and erase it</button></p>
+    <p>The site is hosted on GitHub Pages, and GitHub may log visitors' IP addresses for security. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.</p>
+    <p>Made by Sasha Gunn · Built with Claude · MIT License</p>
+  </footer>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script>
+const KEY='fishbone-maker-v1',MAX_CATS=8,MIN_CATS=2,MAX_CAUSES=12;
+const SAMPLES={
+  'Service team':{problem:'Customers call back about the same issue',cats:[
+    ['People',['New agents unsure when an issue is fully solved','Not enough time on each call*']],
+    ['Process',['No step to confirm the fix with the customer*','Transfers lose the case history']],
+    ['Policy',['Refunds need a supervisor to approve*']],
+    ['Tools',['Account screen is slow','No single view of past contacts']],
+    ['Customers',['Some issues need a second team to act']],
+    ['Measurement',['"Resolved" means different things to different people']]]},
+  'Manufacturing (6 Ms)':{problem:'Too many parts fail final inspection',cats:[
+    ['People',['Night shift has less training']],
+    ['Methods',['Setup steps are not written down*','Changeovers are rushed']],
+    ['Machines',['Press 3 drifts out of alignment*']],
+    ['Materials',['New supplier batch varies in thickness*']],
+    ['Measurement',['Gauges not checked on schedule']],
+    ['Environment',['Shop floor gets hot in the afternoon']]]},
+  'Blank (6 groups)':{problem:'',cats:[['People',[]],['Methods',[]],['Machines',[]],['Materials',[]],['Measurement',[]],['Environment',[]]]}};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const say=t=>{$('live').textContent=t;};
+const fromSample=s=>({problem:s.problem,cats:s.cats.map(([name,cs])=>({name,causes:cs.map(c=>({text:c.replace(/\*$/,''),sus:c.endsWith('*')}))}))});
+
+// Load what was saved in this browser, checking its shape so a broken save can't break the page
+function load(){
+  try{const x=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(x&&typeof x.problem==='string'&&Array.isArray(x.cats)&&x.cats.length>=MIN_CATS&&x.cats.length<=MAX_CATS&&
+       x.cats.every(c=>typeof c.name==='string'&&Array.isArray(c.causes)&&c.causes.length<=MAX_CAUSES&&c.causes.every(k=>typeof k.text==='string')))
+      return {problem:x.problem.slice(0,120),cats:x.cats.map(c=>({name:c.name.slice(0,30),causes:c.causes.map(k=>({text:k.text.slice(0,80),sus:!!k.sus}))}))};
+  }catch(e){}
+  return fromSample(SAMPLES['Service team']);
+}
+let st=load();
+let saveT;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}},250);}
+
+$('samples').innerHTML=Object.keys(SAMPLES).map(k=>`<button class="btn" data-s="${esc(k)}">${esc(k)}</button>`).join('');
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
+  if(hasWork()&&!confirmReplace(b))return;
+  st=fromSample(SAMPLES[b.dataset.s]);save();renderAll();say('Loaded '+b.dataset.s);});
+const hasWork=()=>st.cats.some(c=>c.causes.length)||st.problem.trim();
+// Ask before replacing someone's diagram: the first click arms the button, the second replaces
+function confirmReplace(b){
+  if(b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.s;return true;}
+  document.querySelectorAll('[data-s]').forEach(x=>{delete x.dataset.armed;x.textContent=x.dataset.s;});
+  b.dataset.armed='1';b.textContent='Replace your diagram? Click again';
+  setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.s;}},5000);
+  return false;
+}
+
+$('prob').oninput=e=>{st.problem=e.target.value;save();renderDiagram();};
+
+// ----- Editor -----
+let dragFrom=null;
+function renderCats(){
+  const el=$('cats');
+  el.innerHTML=st.cats.map((c,ci)=>`<div class="cat" data-ci="${ci}">
+    <div class="cat-head"><input type="text" value="${esc(c.name)}" maxlength="30" aria-label="Group name" data-cname="${ci}">
+      <button class="btn icon" data-delcat="${ci}" aria-label="Remove the ${esc(c.name)} group" title="Remove this group">×</button></div>
+    <ul class="causes">${c.causes.map((k,ki)=>`<li class="cause${k.sus?' sus':''}" draggable="true" data-ci="${ci}" data-ki="${ki}">
+      <span class="grip" aria-hidden="true" title="Drag to another group">⋮⋮</span>
+      <input type="text" value="${esc(k.text)}" maxlength="80" aria-label="Cause" data-ctext="${ci}_${ki}">
+      <button class="btn icon" aria-pressed="${k.sus}" data-sus="${ci}_${ki}" title="Mark as a suspected cause">Suspect</button>
+      <select aria-label="Move to another group" data-move="${ci}_${ki}" title="Move to another group"><option value="">Move</option>${st.cats.map((o,oi)=>oi===ci?'':`<option value="${oi}">${esc(o.name)}</option>`).join('')}</select>
+      <button class="btn icon" data-del="${ci}_${ki}" aria-label="Delete this cause" title="Delete">×</button></li>`).join('')}</ul>
+    <div class="add"><input type="text" maxlength="80" placeholder="Add a possible cause" aria-label="New cause for ${esc(c.name)}" data-new="${ci}"><button class="btn" data-addbtn="${ci}">Add</button></div>
+    <div class="err" data-err="${ci}"></div></div>`).join('');
+  const ids=s=>s.split('_').map(Number);
+  el.querySelectorAll('[data-cname]').forEach(i=>i.oninput=()=>{st.cats[+i.dataset.cname].name=i.value;save();renderDiagram();});
+  el.querySelectorAll('[data-cname]').forEach(i=>i.onchange=()=>renderCats());
+  el.querySelectorAll('[data-ctext]').forEach(i=>i.oninput=()=>{const [c,k]=ids(i.dataset.ctext);st.cats[c].causes[k].text=i.value;save();renderDiagram();});
+  el.querySelectorAll('[data-ctext]').forEach(i=>i.onchange=()=>{const [c,k]=ids(i.dataset.ctext);if(!i.value.trim()){st.cats[c].causes.splice(k,1);save();renderAll();say('Empty cause removed');}});
+  el.querySelectorAll('[data-sus]').forEach(b=>b.onclick=()=>{const [c,k]=ids(b.dataset.sus),x=st.cats[c].causes[k];x.sus=!x.sus;save();renderAll();say(x.sus?'Marked as a suspect':'No longer a suspect');focusSel(`[data-sus="${c}_${k}"]`);});
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const [c,k]=ids(b.dataset.del);st.cats[c].causes.splice(k,1);save();renderAll();say('Cause deleted');focusSel(`[data-new="${c}"]`);});
+  el.querySelectorAll('[data-move]').forEach(s=>s.onchange=()=>{if(s.value==='')return;const [c,k]=ids(s.dataset.move);move(c,k,+s.value);});
+  el.querySelectorAll('[data-delcat]').forEach(b=>b.onclick=()=>delCat(+b.dataset.delcat,b));
+  const add=ci=>{const i=el.querySelector(`[data-new="${ci}"]`),v=i.value.trim(),er=el.querySelector(`[data-err="${ci}"]`);
+    if(!v){er.textContent='Type a cause first.';return;}
+    if(st.cats[ci].causes.length>=MAX_CAUSES){er.textContent=`A group holds up to ${MAX_CAUSES} causes. Try splitting it into two groups.`;return;}
+    st.cats[ci].causes.push({text:v,sus:false});save();renderAll();say('Cause added');focusSel(`[data-new="${ci}"]`);};
+  el.querySelectorAll('[data-addbtn]').forEach(b=>b.onclick=()=>add(+b.dataset.addbtn));
+  el.querySelectorAll('[data-new]').forEach(i=>{i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add(+i.dataset.new);}};i.oninput=()=>{el.querySelector(`[data-err="${i.dataset.new}"]`).textContent='';};});
+  // Drag and drop between groups (mouse). The arrow menu does the same job by keyboard or touch.
+  el.querySelectorAll('.cause').forEach(li=>{
+    li.ondragstart=e=>{if(e.target.tagName==='INPUT'){e.preventDefault();return;}dragFrom=[+li.dataset.ci,+li.dataset.ki];li.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','cause');}catch(_){}};
+    li.ondragend=()=>{li.classList.remove('dragging');dragFrom=null;el.querySelectorAll('.cat').forEach(c=>c.classList.remove('over'));};});
+  el.querySelectorAll('.cat').forEach(cat=>{
+    cat.ondragover=e=>{if(!dragFrom)return;e.preventDefault();cat.classList.add('over');};
+    cat.ondragleave=e=>{if(!cat.contains(e.relatedTarget))cat.classList.remove('over');};
+    cat.ondrop=e=>{e.preventDefault();cat.classList.remove('over');if(dragFrom)move(dragFrom[0],dragFrom[1],+cat.dataset.ci);};});
+}
+function move(c,k,to){
+  if(to===c||!st.cats[to])return renderCats();
+  const er=document.querySelector(`[data-err="${c}"]`);
+  if(st.cats[to].causes.length>=MAX_CAUSES){if(er)er.textContent=`"${st.cats[to].name}" is full (${MAX_CAUSES} causes).`;return;}
+  const [x]=st.cats[c].causes.splice(k,1);st.cats[to].causes.push(x);save();renderAll();say(`Moved to ${st.cats[to].name}`);
+}
+function delCat(ci,b){
+  const er=$('catErr');er.textContent='';
+  if(st.cats.length<=MIN_CATS){er.textContent=`A fishbone needs at least ${MIN_CATS} groups.`;return;}
+  const n=st.cats[ci].causes.length;
+  if(n&&!b.dataset.armed){b.dataset.armed='1';b.textContent='Remove group and its causes?';b.style.fontSize='12px';setTimeout(()=>{if(b.isConnected&&b.dataset.armed){delete b.dataset.armed;b.textContent='×';b.style.fontSize='';}},5000);return;}
+  st.cats.splice(ci,1);save();renderAll();say('Group removed');
+}
+$('addCat').onclick=()=>{const er=$('catErr');er.textContent='';
+  if(st.cats.length>=MAX_CATS){er.textContent=`Up to ${MAX_CATS} groups fit on one diagram.`;return;}
+  st.cats.push({name:'New group',causes:[]});save();renderAll();const ins=document.querySelectorAll('[data-cname]');const last=ins[ins.length-1];last.focus();last.select();};
+$('clear').onclick=e=>{const b=e.target;
+  if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Erase everything? Click again';setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed;b.textContent='Start over and erase it';}},5000);return;}
+  delete b.dataset.armed;b.textContent='Start over and erase it';
+  try{localStorage.removeItem(KEY);}catch(_){}st=fromSample(SAMPLES['Blank (6 groups)']);renderAll();say('Erased. You have a blank diagram.');};
+function focusSel(s){const e=document.querySelector(s);if(e)e.focus();}
+
+// ----- Diagram -----
+// Split text into lines that fit roughly maxChars each
+function wrap(t,maxChars,maxLines){
+  const words=String(t).split(/\s+/).filter(Boolean),lines=[];let cur='';
+  for(const w of words){const nx=cur?cur+' '+w:w;if(nx.length>maxChars&&cur){lines.push(cur);cur=w;}else cur=nx;}
+  if(cur)lines.push(cur);
+  if(lines.length>maxLines){lines.length=maxLines;lines[maxLines-1]=lines[maxLines-1].replace(/.{0,1}$/,'')+'…';}
+  return lines.map(l=>l.length>maxChars+6?l.slice(0,maxChars+5)+'…':l);
+}
+function buildSvg(){
+  const W=1000,HEADW=200,n=st.cats.length,m=Math.ceil(n/2);
+  const x0=24,xs=W-HEADW-14,slot=(xs-x0)/m,lab=34,T=8,LH=16,GAP=10;
+  // Each cause wraps onto up to 3 lines, so work out how tall every bone needs to be
+  const slant0=slot*0.3,maxChars=Math.max(14,Math.floor((slot-slant0-30)/6.6));
+  const laid=st.cats.map(c=>c.causes.map(k=>wrap(k.text.trim()||'(empty)',maxChars,3)));
+  const need=Math.max(3*(LH+GAP),...laid.map(ls=>ls.reduce((s,l)=>s+l.length*LH+GAP,0)));
+  const rowH=need+30;
+  const mid=T+lab+rowH,H=mid+rowH+lab+T,slant=Math.min(rowH*0.42,slant0);
+  let g='';
+  // Spine with an arrow into the problem
+  g+=`<line x1="${x0}" y1="${mid}" x2="${xs}" y2="${mid}" stroke="var(--ink3)" stroke-width="3"/><polygon points="${xs+12},${mid} ${xs-2},${mid-8} ${xs-2},${mid+8}" fill="var(--ink3)"/>`;
+  // Problem (the fish's head)
+  const pl=wrap(st.problem.trim()||'Describe the problem in step 1',22,5),ph=Math.max(70,pl.length*18+24);
+  g+=`<rect x="${xs+16}" y="${mid-ph/2}" width="${HEADW-18}" height="${ph}" rx="6" fill="var(--soft)" stroke="var(--ink3)" stroke-width="1.5"/>`;
+  pl.forEach((l,i)=>{g+=`<text x="${xs+16+(HEADW-18)/2}" y="${mid-ph/2+22+i*18}" text-anchor="middle" style="fill:${st.problem.trim()?'var(--ink)':'var(--ink3)'};font-size:14px;font-weight:700">${esc(l)}</text>`;});
+  // Bones: even-numbered groups on top, odd ones below
+  st.cats.forEach((c,ci)=>{
+    const top=ci%2===0,j=Math.floor(ci/2),ax=x0+slot*(j+1)-8,ey=top?mid-rowH:mid+rowH,ex=ax-slant;
+    const bx=y=>ax+(ex-ax)*(mid-y)/(mid-ey);
+    const anySus=c.causes.some(k=>k.sus);
+    g+=`<line x1="${ax}" y1="${mid}" x2="${ex}" y2="${ey}" stroke="${anySus?'var(--ink3)':'var(--ctx)'}" stroke-width="2"/>`;
+    const name=wrap(c.name.trim()||'Unnamed group',24,1)[0];
+    g+=`<text x="${ex}" y="${top?ey-12:ey+22}" text-anchor="middle" style="fill:var(--ink);font-size:14px;font-weight:700">${esc(name)}</text>`;
+    let off=20;
+    c.causes.forEach((k,ki)=>{
+      const ls=laid[ci][ki],y=top?ey+off:ey-off-(ls.length-1)*LH,x=bx(y);
+      off+=ls.length*LH+GAP;
+      g+=`<line x1="${x}" y1="${y}" x2="${x-12}" y2="${y}" stroke="${k.sus?'var(--blue)':'var(--ctx)'}" stroke-width="${k.sus?2.5:1.5}"/>`;
+      g+=`<text x="${x-16}" y="${y+4}" text-anchor="end" style="fill:${k.sus?'var(--blue)':'var(--ink2)'};font-size:13px;font-weight:${k.sus?700:400}"><title>${esc(k.text)}${k.sus?' (suspected)':''}</title>${ls.map((l,li)=>`<tspan x="${x-16-li*0}" dy="${li?LH:0}">${esc(l)}</tspan>`).join('')}</text>`;
+      if(k.sus)g+=`<circle cx="${x}" cy="${y}" r="4" fill="var(--blue)"/>`;
+    });
+    if(!c.causes.length)g+=`<text x="${bx(top?ey+20:ey-20)-16}" y="${(top?ey+20:ey-20)+4}" text-anchor="end" style="fill:var(--ink3);font-size:13px;font-style:italic">No causes yet</text>`;
+  });
+  const sus=st.cats.flatMap(c=>c.causes.filter(k=>k.sus).map(k=>k.text));
+  const aria=`Fishbone diagram for the problem: ${st.problem||'not named yet'}. ${st.cats.map(c=>`${c.name}: ${c.causes.map(k=>k.text+(k.sus?' (suspected)':'')).join('; ')||'no causes'}`).join('. ')}.`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(aria)}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+function headline(){
+  const all=st.cats.flatMap(c=>c.causes.map(k=>({...k,cat:c.name})));
+  const sus=all.filter(k=>k.sus);
+  if(!all.length)return {t:'Add possible causes in step 2 to build your fishbone',flag:false};
+  if(!sus.length)return {t:`${all.length} possible cause${all.length>1?'s':''} so far. Press "Suspect" on the ones that matter most.`,flag:false};
+  const by={};sus.forEach(k=>{by[k.cat]=(by[k.cat]||0)+1;});
+  const top=Object.entries(by).sort((a,b)=>b[1]-a[1]),groups=top.length;
+  const where=groups===1?`all in ${top[0][0]}`:top[0][1]>top[1][1]?`mostly in ${top[0][0]}`:`spread across ${groups} groups`;
+  return {t:`${sus.length} suspected cause${sus.length>1?'s':''} out of ${all.length}, ${where}`,flag:true};
+}
+function renderDiagram(){
+  const h=headline(),T=$('takeaway');T.textContent=h.t;T.className='takeaway'+(h.flag?' flag':'');
+  $('key').innerHTML=`<span class="k-ctx">Gray</span> causes are ideas from the brainstorm. <span class="k-blue">Blue</span> causes are the ones you suspect most. Test those first.`;
+  $('diagram').innerHTML=buildSvg();
+}
+function renderAll(){
+  if(document.activeElement!==$('prob'))$('prob').value=st.problem;
+  renderCats();renderDiagram();
+}
+
+// ----- Downloads -----
+function fileName(ext){return ((st.problem||'fishbone').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'fishbone')+'.'+ext;}
+function download(href,name){const a=document.createElement('a');a.href=href;a.download=name;document.body.appendChild(a);a.click();a.remove();}
+$('png').onclick=()=>{
+  const svg=$('diagram').querySelector('svg');if(!svg)return;
+  const cs=getComputedStyle(document.documentElement),cv=n=>cs.getPropertyValue(n).trim();
+  let s=new XMLSerializer().serializeToString(svg).replace(/var\((--[a-z0-9-]+)\)/g,(m,v)=>cv(v));
+  s=s.replace('<svg ','<svg style="font-family:system-ui,sans-serif" ');
+  const vb=svg.viewBox.baseVal,W=2000,H=Math.round(W*vb.height/vb.width),top=120,img=new Image();
+  img.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H+top;const x=c.getContext('2d');
+    x.fillStyle=cv('--bg');x.fillRect(0,0,W,H+top);
+    x.fillStyle=$('takeaway').classList.contains('flag')?cv('--blue'):cv('--ink');x.font='bold 40px system-ui,sans-serif';x.fillText($('takeaway').textContent,48,72,W-96);
+    x.drawImage(img,0,top,W,H);download(c.toDataURL('image/png'),fileName('png'));};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
+};
+$('txt').onclick=()=>{
+  const lines=[`Problem: ${st.problem.trim()||'(not named yet)'}`,''];
+  st.cats.forEach(c=>{lines.push(c.name.trim()||'Unnamed group');c.causes.forEach(k=>lines.push(`  - ${k.text}${k.sus?'  [SUSPECT]':''}`));if(!c.causes.length)lines.push('  (no causes yet)');lines.push('');});
+  lines.push($('takeaway').textContent);
+  const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/plain;charset=utf-8'}));
+  download(url,fileName('txt'));setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
+renderAll();
+</script>
+</body>
+</html>
