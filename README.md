@@ -25,7 +25,7 @@ It uses the same "storytelling with data" style as the Control Chart Playground:
 
 ## Privacy
 
-Your diagram is saved only in your own browser (local storage), so it's still there when you come back. It is never sent anywhere. The page has no account, cookies, analytics or tracking, loads nothing from other websites, and uses your device's built-in font. **Start over and erase it**, at the bottom of the page, deletes the saved diagram.
+Your diagram is saved only in your own browser (local storage), so it's still there when you come back. It is never sent anywhere. The page has no account, cookies, analytics or tracking, loads nothing from other websites, and uses your device's built-in font. **Start over and erase it**, at the bottom of the page, deletes the saved diagram. On a shared computer, erase it when you're done. The page also suggests describing systems rather than naming people, which keeps sessions blame-free and keeps personal details off the diagram.
 
 The live site is hosted on GitHub Pages. GitHub may log visitors' IP addresses for security. See the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 

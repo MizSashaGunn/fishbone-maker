@@ -93,7 +93,7 @@ hr{border:0;border-top:1px solid var(--line);margin:36px 0 0}
   <section>
     <div class="step">Step 2</div>
     <h2>Brainstorm possible causes</h2>
-    <div class="sub" style="font-size:14px">Write one idea per line. Don't judge yet: every idea is a maybe. Drag a cause to another group, or use its Move menu. Rename any group by clicking its name.</div>
+    <div class="sub" style="font-size:14px">Write one idea per line. Don't judge yet: every idea is a maybe. Describe systems, not people, so leave out names. Drag a cause to another group, or use its Move menu. Rename any group by clicking its name.</div>
     <div class="cats" id="cats"></div>
     <div class="row" style="margin-top:18px"><button class="btn" id="addCat">Add a group</button><span class="err" id="catErr" role="alert"></span></div>
   </section>
@@ -120,16 +120,17 @@ hr{border:0;border-top:1px solid var(--line);margin:36px 0 0}
           <li><b>Agree on the problem first.</b> Describe what you see (the effect), with a number if you can. "Callbacks rose from 8% to 14%" works better than "agents don't care".</li>
           <li><b>Brainstorm without judging.</b> Quantity first. Ask "what could cause this?" for each group in turn, so no area gets skipped.</li>
           <li><b>Ask "why?" on the big ones.</b> If a cause has its own cause, write that down too. A 5 Whys exercise helps here.</li>
+          <li><b>Look at systems, not people.</b> Write "new agents get two days of training", not a person's name. A fishbone is for fixing how work is set up, not for blame, and it keeps personal details off the page.</li>
           <li><b>Pick suspects together.</b> Highlight the few causes the group thinks matter most. Those turn blue on the diagram.</li>
           <li><b>Test with data.</b> A fishbone shows ideas, not proof. Check each suspect against real numbers before you fix anything.</li>
         </ol>
-        <p><b>Common groups:</b> manufacturing teams often use the "6 Ms": people, methods, machines, materials, measurement, and environment. Service teams often use people, process, policy, tools, customers, and measurement. Use whatever groups fit your problem.</p>
+        <p><b>Common groups:</b> manufacturing teams often use the "6 Ms": originally man(power), method, machine, material, measurement, and mother nature. Many teams now say people and environment instead, as this page does. Service teams often use people, process, policy, tools, customers, and measurement. Use whatever groups fit your problem.</p>
       </div>
     </details>
   </section>
 
   <footer class="foot">
-    <p>Your diagram is saved only in this browser on this device, so you can come back to it. It is never sent anywhere: no account, no cookies, no analytics, no tracking. <button class="btn" id="clear" style="font-size:12px;padding:2px 8px">Start over and erase it</button></p>
+    <p>Your diagram is saved only in this browser on this device, so you can come back to it. It is never sent anywhere: no account, no cookies, no analytics, no tracking. On a shared computer, erase it when you're done. <button class="btn" id="clear" style="font-size:12px;padding:2px 8px">Start over and erase it</button></p>
     <p>The site is hosted on GitHub Pages, and GitHub may log visitors' IP addresses for security. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.</p>
     <p>Made by Sasha Gunn · Built with Claude · MIT License</p>
   </footer>
@@ -191,8 +192,14 @@ $('prob').oninput=e=>{st.problem=e.target.value;save();renderDiagram();};
 
 // ----- Editor -----
 let dragFrom=null;
+// Remember which control has focus, so a redraw doesn't throw keyboard users back to the top
+function focusKey(e){if(!e||!e.dataset)return null;for(const a of ['cname','ctext','sus','move','del','delcat','new','addbtn'])if(e.dataset[a]!=null)return `[data-${a}="${e.dataset[a]}"]`;return null;}
 function renderCats(){
-  const el=$('cats');
+  const el=$('cats'),fk=focusKey(document.activeElement);
+  draw_(el);
+  if(fk&&el.contains(document.activeElement)===false){const f=el.querySelector(fk);if(f)f.focus();}
+}
+function draw_(el){
   el.innerHTML=st.cats.map((c,ci)=>`<div class="cat" data-ci="${ci}">
     <div class="cat-head"><input type="text" value="${esc(c.name)}" maxlength="30" aria-label="Group name" data-cname="${ci}">
       <button class="btn icon" data-delcat="${ci}" aria-label="Remove the ${esc(c.name)} group" title="Remove this group">×</button></div>
@@ -206,9 +213,12 @@ function renderCats(){
     <div class="err" data-err="${ci}"></div></div>`).join('');
   const ids=s=>s.split('_').map(Number);
   el.querySelectorAll('[data-cname]').forEach(i=>i.oninput=()=>{st.cats[+i.dataset.cname].name=i.value;save();renderDiagram();});
-  el.querySelectorAll('[data-cname]').forEach(i=>i.onchange=()=>renderCats());
+  // Wait until focus has moved on (for example by Tab) before redrawing, then put it back there
+  el.querySelectorAll('[data-cname]').forEach(i=>i.onchange=()=>setTimeout(renderCats,0));
   el.querySelectorAll('[data-ctext]').forEach(i=>i.oninput=()=>{const [c,k]=ids(i.dataset.ctext);st.cats[c].causes[k].text=i.value;save();renderDiagram();});
-  el.querySelectorAll('[data-ctext]').forEach(i=>i.onchange=()=>{const [c,k]=ids(i.dataset.ctext);if(!i.value.trim()){st.cats[c].causes.splice(k,1);save();renderAll();say('Empty cause removed');}});
+  el.querySelectorAll('[data-ctext]').forEach(i=>i.onchange=()=>{const [c,k]=ids(i.dataset.ctext);if(!i.value.trim()){setTimeout(()=>{
+    const left=!el.contains(document.activeElement)||document.activeElement===i;
+    st.cats[c].causes.splice(k,1);save();renderAll();say('Empty cause removed');if(left)focusSel(`[data-new="${c}"]`);},0);}});
   el.querySelectorAll('[data-sus]').forEach(b=>b.onclick=()=>{const [c,k]=ids(b.dataset.sus),x=st.cats[c].causes[k];x.sus=!x.sus;save();renderAll();say(x.sus?'Marked as a suspect':'No longer a suspect');focusSel(`[data-sus="${c}_${k}"]`);});
   el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const [c,k]=ids(b.dataset.del);st.cats[c].causes.splice(k,1);save();renderAll();say('Cause deleted');focusSel(`[data-new="${c}"]`);});
   el.querySelectorAll('[data-move]').forEach(s=>s.onchange=()=>{if(s.value==='')return;const [c,k]=ids(s.dataset.move);move(c,k,+s.value);});
@@ -233,6 +243,7 @@ function move(c,k,to){
   const er=document.querySelector(`[data-err="${c}"]`);
   if(st.cats[to].causes.length>=MAX_CAUSES){if(er)er.textContent=`"${st.cats[to].name}" is full (${MAX_CAUSES} causes).`;return;}
   const [x]=st.cats[c].causes.splice(k,1);st.cats[to].causes.push(x);save();renderAll();say(`Moved to ${st.cats[to].name}`);
+  focusSel(`[data-move="${to}_${st.cats[to].causes.length-1}"]`);
 }
 function delCat(ci,b){
   const er=$('catErr');er.textContent='';
